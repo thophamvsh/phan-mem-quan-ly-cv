@@ -60,13 +60,19 @@ def main():
     parser.add_argument("--identity", type=Path, required=True)
     parser.add_argument("--sha256", required=True, help="Recorded independently at backup time")
     parser.add_argument("--output", type=Path, required=True, help="New directory on clean machine")
+    parser.add_argument("--age-executable", default="age", help="Path to age.exe if age is not on PATH")
     args = parser.parse_args()
     os.umask(0o077)
+    age_executable = shutil.which(args.age_executable)
+    if not age_executable:
+        parser.error("age executable not found; use --age-executable with the full path to age.exe")
+    if not args.identity.is_file():
+        parser.error("Identity file does not exist")
     if sha256(args.archive) != args.sha256.lower():
         raise BackupError("Encrypted archive checksum mismatch")
     args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
     plain = args.output / "decrypted.tar.gz"
-    run(["age", "-d", "-i", str(args.identity), "-o", str(plain), str(args.archive)])
+    run([age_executable, "-d", "-i", str(args.identity), "-o", str(plain), str(args.archive)])
     payload = args.output / "payload"
     unpack(plain, payload)
     manifest = verify_payload(payload)
