@@ -232,3 +232,4 @@ heartbeat.url
 
 # Local SH training datasets/models/reports (business data)
 research/inflow_sh/runs/
+.venv-inflow/

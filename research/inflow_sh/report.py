@@ -1,74 +1,126 @@
 """Render the frozen v1 results without fitting or selecting new models."""
-import argparse,json,sys
+
+import argparse
+import json
 from pathlib import Path
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument("--run",type=Path,required=True);parser.add_argument("--sensitivity",type=Path,required=True);parser.add_argument("--report",type=Path,required=True)
-    args=parser.parse_args();r=json.loads((args.run/"report.json").read_text(encoding="utf-8"));m=json.loads((args.run/"manifest.json").read_text(encoding="utf-8"));s=json.loads((args.sensitivity/"report.json").read_text(encoding="utf-8"))
-    predictions=pd.read_csv(args.run/"test_predictions.csv",parse_dates=["target_day"])
-    fig,axes=plt.subplots(2,1,figsize=(13,8),constrained_layout=True)
-    for col,label in [("actual_qve","Observed daily Qve"),("B0","B0 persistence"),("Ridge","Ridge (unqualified)")]:
-        axes[0].plot(predictions.target_day,predictions[col],label=label,linewidth=1.2)
-    axes[0].set(ylabel="m3/s",title="2026 partial-year holdout: retrospective SH experiment");axes[0].legend()
-    folds=r["events_development"]["folds"];x=list(range(1,len(folds)+1))
-    axes[1].plot(x,[f["baseline"]["mae"] for f in folds],"o-",label="Preselected baseline")
-    axes[1].plot(x,[f["ridge"]["mae"] for f in folds],"o-",label="Nested Ridge")
-    axes[1].set(xlabel="Candidate event fold",ylabel="Event MAE (m3/s)",title="Retrospective LOFEO (not operational backtest)");axes[1].legend()
-    chart=args.run/"evaluation.png";fig.savefig(chart,dpi=150);plt.close(fig)
-    table="\n".join(f"| {name} | {v['mae']:.3f} | {v['rmse']:.3f} | {v['nse']:.3f} | {v['bias']:.3f} |" for name,v in r["test_2026"].items())
-    source=json.loads((args.run.parent/"source-v1.json").read_text(encoding="utf-8"))
-    text=f"""# K?t qu? th? nghi?m Qv? S?ng Hinh v1 ? ch?a ??t tri?n khai ch?nh th?c
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--sensitivity", type=Path, required=True)
+    parser.add_argument("--report", type=Path, required=True)
+    args = parser.parse_args()
+    r = json.loads((args.run / "report.json").read_text(encoding="utf-8"))
+    m = json.loads((args.run / "manifest.json").read_text(encoding="utf-8"))
+    s = json.loads(
+        (args.sensitivity / "report.json").read_text(encoding="utf-8")
+    )
+    predictions = pd.read_csv(
+        args.run / "test_predictions.csv", parse_dates=["target_day"]
+    )
+    fig, axes = plt.subplots(2, 1, figsize=(13, 8), constrained_layout=True)
+    for col, label in [
+        ("actual_qve", "Observed daily Qve"),
+        ("B0", "B0 persistence"),
+        ("Ridge", "Ridge (unqualified)"),
+    ]:
+        axes[0].plot(
+            predictions.target_day,
+            predictions[col],
+            label=label,
+            linewidth=1.2,
+        )
+    axes[0].set(
+        ylabel="m3/s",
+        title="2026 partial-year holdout: retrospective SH experiment",
+    )
+    axes[0].legend()
+    folds = r["events_development"]["folds"]
+    x = list(range(1, len(folds) + 1))
+    axes[1].plot(
+        x,
+        [f["baseline"]["mae"] for f in folds],
+        "o-",
+        label="Preselected baseline",
+    )
+    axes[1].plot(
+        x, [f["ridge"]["mae"] for f in folds], "o-", label="Nested Ridge"
+    )
+    axes[1].set(
+        xlabel="Candidate event fold",
+        ylabel="Event MAE (m3/s)",
+        title="Retrospective LOFEO (not operational backtest)",
+    )
+    axes[1].legend()
+    chart = args.run / "evaluation.png"
+    fig.savefig(chart, dpi=150)
+    plt.close(fig)
+    table = "\n".join(
+        f"| {name} | {v['mae']:.3f} | {v['rmse']:.3f} | {v['nse']:.3f} | {v['bias']:.3f} |"
+        for name, v in r["test_2026"].items()
+    )
+    source = json.loads(
+        (args.run.parent / "source-v1.json").read_text(encoding="utf-8")
+    )
+    text = f"""# Kết quả thử nghiệm Qvề Sông Hinh v1 — chưa đạt triển khai chính thức
 
-Ng?y: 26/10/2026. ??y l? k?t qu? **hindcast**, kh?ng ph?i ?? ch?nh x?c c?a m?t h? th?ng ?? ph?t h?nh d? b?o trong qu? kh?.
+Ngày: 26/10/2026. Đây là kết quả **hồi cứu (hindcast)**, không phải độ chính xác của một hệ thống đã phát hành dự báo trong quá khứ.
 
-## D? li?u v? giao th?c
+## Dữ liệu và giao thức
 
-Snapshot ch? ??c c? {len(source['hydrology'])} d?ng Qv? th?y v?n, {len(source['production'])} d?ng s?n xu?t ?? l?y Qcm v? {len(source['rain'])} ng?y m?a. Dataset c? {m['rows']} l?n ph?t h?nh h?p l? theo ch?nh s?ch; kh?ng y?u c?u m?i ??c tr?ng m?a ??u ??, ? thi?u ???c gi? v? ?i?n t? train k?m c? thi?u. D? li?u g?c kh?ng thay ??i. Model ch?n nh?m `{r['selected']['group']}`, alpha={r['selected']['alpha']} b?ng validation, kh?ng b?ng test.
+Snapshot chỉ đọc có {len(source['hydrology'])} dòng Qvề thủy văn, {len(source['production'])} dòng sản xuất để lấy Qcm và {len(source['rain'])} ngày mưa. Dataset có {m['rows']} lần phát hành hợp lệ theo chính sách. Không yêu cầu mọi đặc trưng mưa đều đủ; ô thiếu được giữ và điền từ tập huấn luyện kèm cờ thiếu. Dữ liệu gốc không thay đổi. Mô hình chọn nhóm `{r['selected']['group']}`, alpha={r['selected']['alpha']} bằng tập xác thực (validation), không bằng tập kiểm tra (test).
 
-Ph?t h?nh 07:30 D, ??ch Qv? trung b?nh D+1. Gi? ??nh d? li?u ng?y D-1 ?? c? l?c 07:00 D. Ch?a t?i l?p ???c gi? duy?t/nh?n th?c t? l?ch s?. Nh?n Qv? d?ng Th?y v?n theo d?i; Qcm d?ng Th?ng s? s?n xu?t. Ch?a c? NWP l?ch s? ?? ??a v?o train.
+Phát hành 07:30 ngày D, đích là Qvề trung bình ngày D+1. Giả định dữ liệu ngày D−1 đã có lúc 07:00 ngày D. Chưa tái lập được giờ duyệt/nhận thực tế trong lịch sử. Nhãn Qvề dùng Thủy văn theo dõi; Qcm dùng Thông số sản xuất. Chưa có lịch sử dự báo khí tượng NWP để đưa vào huấn luyện.
 
-Train: 2023?2024, {r['split_counts']['train']} m?u sau purge. Validation: 2025, {r['split_counts']['validation']} m?u; 20 c?u h?nh Ridge thu?c b?n nh?m ??c tr?ng. Refit tr??c test: {r['split_counts']['final_fit_development']} m?u ?? c? nh?n theo gi? ??nh tr??c l?n ph?t h?nh test ??u. Test: {r['split_counts']['test']} ng?y ??ch trong 2026. Median/scale ch? fit tr?n train c?a t?ng l??t.
+Huấn luyện: 2023–2024, {r['split_counts']['train']} mẫu sau khi loại nhãn chưa sẵn có. Xác thực: 2025, {r['split_counts']['validation']} mẫu; 20 cấu hình Ridge thuộc bốn nhóm đặc trưng. Huấn luyện lại trước test: {r['split_counts']['final_fit_development']} mẫu có nhãn đã sẵn có theo giả định trước lần phát hành test đầu tiên. Test: {r['split_counts']['test']} ngày đích trong năm 2026. Trung vị điền thiếu và tham số chuẩn hóa chỉ được fit trên tập huấn luyện của từng lượt.
 
-## Test 2026
+## Kết quả kiểm tra năm 2026
 
-| M? h?nh | MAE m?/s | RMSE m?/s | NSE | Bias m?/s |
+| Mô hình | MAE (m³/s) | RMSE (m³/s) | NSE | Bias (m³/s) |
 |---|---:|---:|---:|---:|
 {table}
 
-Baseline ???c ch?n tr??c khi xem test l? **{r['best_baseline_selected_on_validation']}**. B1 c? ?i?m test t?t h?n B0 kh?ng ph?i l? do ??i baseline h?u ki?m. Ridge kh?ng ??t m?c ti?u gi?m MAE 10%; m?c c?i thi?n so v?i baseline ?? ch?n l? {r['test_mae_improvement_vs_preselected_baseline']*100:.2f}% (?m ngh?a l? k?m h?n). Ridge c? xu h??ng d? b?o cao trong t?p n?y. Ch?a c? ng?y test Qv? >300 m?/s, n?n kh?ng k?t lu?n kh? n?ng d? b?o l?/??nh c?c ?oan.
+Baseline được chọn trước khi xem test là **{r['best_baseline_selected_on_validation']}**. B1 có điểm test tốt hơn B0 không phải lý do đổi baseline sau khi xem kết quả. Ridge không đạt mục tiêu giảm MAE 10%; mức cải thiện so với baseline đã chọn là {r['test_mae_improvement_vs_preselected_baseline']*100:.2f}% (âm nghĩa là kém hơn). Ridge có xu hướng dự báo cao trong tập này. Chưa có ngày test Qvề > 300 m³/s, nên chưa thể kết luận khả năng dự báo lũ hoặc đỉnh cực đoan.
 
-Ridge t?ng t?t h?n B0 tr?n validation 2025 nh?ng kh?ng gi? ???c l?i ?ch tr?n 2026. ??y l? b?ng ch?ng c?n xem x?t ?? ?n ??nh/m?a v? th?ng tin thi?u, kh?ng ph?i l? do s?a nh?n ho?c ch?nh tham s? theo test.
+Ridge từng tốt hơn B0 trên validation 2025 nhưng không giữ được lợi ích trên 2026. Đây là bằng chứng cần xem xét độ ổn định, mùa và thông tin còn thiếu, không phải lý do sửa nhãn hoặc chỉnh tham số theo test.
 
-## S? ki?n v? ?? nh?y
+## Sự kiện và độ nhạy
 
-Nested LOFEO tr?n ph?n development: {len(folds)} c?m ?ng vi?n Q>300, n?i qua t?i ?a m?t ng?y th?p c? s? ?o, purge 9 ng?y hai ph?a. Ridge th?ng {sum(f['ridge']['mae']<f['baseline']['mae'] for f in folds)}/{len(folds)} fold. Trung b?nh MAE theo fold: baseline {sum(f['baseline']['mae'] for f in folds)/len(folds):.3f}, Ridge {sum(f['ridge']['mae'] for f in folds)/len(folds):.3f} m?/s. ??y l? trung b?nh ??u theo c?m, kh?ng ph?i MAE theo to?n b? ng?y. S? ki?n ch?a ???c nghi?p v? x?c nh?n v? LOFEO c? d?ng c?c s? ki?n t??ng lai c?a tr?n ???c gi?, n?n ch? l? ki?m tra kh?i qu?t h?i c?u.
+Nested LOFEO trên phần dữ liệu phát triển: {len(folds)} cụm ứng viên Qvề > 300, nối qua tối đa một ngày thấp có số đo; loại dữ liệu trong vùng đệm 9 ngày ở hai phía. Ridge thắng {sum(f['ridge']['mae']<f['baseline']['mae'] for f in folds)}/{len(folds)} fold. Trung bình MAE theo fold: baseline {sum(f['baseline']['mae'] for f in folds)/len(folds):.3f}, Ridge {sum(f['ridge']['mae'] for f in folds)/len(folds):.3f} m³/s. Đây là trung bình đều theo cụm, không phải MAE theo toàn bộ ngày.
 
-K?ch b?n ch?m th?m m?t ng?y (lag=2), ??nh tr??c nh? sensitivity, cho MAE test B0={s['test_2026']['B0_persistence']['mae']:.3f}, Ridge={s['test_2026']['Ridge_selected_on_2025']['mae']:.3f}. Kh?ng ch?n k?ch b?n n?o b?ng ?i?m test.
+Sự kiện chưa được nghiệp vụ xác nhận. LOFEO có dùng những sự kiện xảy ra sau trận đang được giữ lại để huấn luyện, nên chỉ là kiểm tra khả năng khái quát hồi cứu, không phải đánh giá dự báo vận hành tại thời điểm trận đó.
 
-## Ki?m tra k? thu?t v? artifact
+Kịch bản chậm thêm một ngày (lag=2), đã định trước như phép thử độ nhạy, cho MAE test B0={s['test_2026']['B0_persistence']['mae']:.3f}, Ridge={s['test_2026']['Ridge_selected_on_2025']['mae']:.3f} m³/s. Không chọn kịch bản bằng điểm test.
 
-Artifact Ridge l? JSON h? s?, median, scale v? checksum, kh?ng c?n scikit-learn l?c suy lu?n. Sai kh?c t?i ?a v?i d? b?o sklearn trong ki?m tra parity l? {r['portable_artifact_max_abs_difference']:.3g} m?/s. Ch?a benchmark Orange Pi. File model c? tr?ng th?i kh?ng ?? ?i?u ki?n production; CLI m?c ??nh tr? baseline B0 th? nghi?m, ch? d?ng Ridge khi y?u c?u r? `--allow-unqualified-ridge` cho nghi?n c?u. Thi?u l?ch s? Qv? qu? tu?i cho ph?p tr? unavailable.
+## Kiểm tra kỹ thuật và artifact
 
-Dataset CSV, manifest, snapshot ngu?n, d? b?o test v? b?o c?o JSON ???c gi? local ngo?i Git. Dataset checksum: `{m['dataset_sha256']}`. Kh?ng t?i dataset nghi?p v? ho?c credential l?n d?ch v? ngo?i.
+Artifact Ridge là JSON chứa hệ số, trung vị, tham số chuẩn hóa và checksum; không cần scikit-learn lúc suy luận. Sai khác tối đa với dự báo scikit-learn trong kiểm tra tương đương là {r['portable_artifact_max_abs_difference']:.3g} m³/s. Chưa benchmark trên Orange Pi.
 
-## K?t lu?n nghi?m thu
+File mô hình được đánh dấu chưa đủ điều kiện production. CLI mặc định trả baseline B0 thử nghiệm; chỉ dùng Ridge khi yêu cầu rõ `--allow-unqualified-ridge` cho nghiên cứu. Thiếu lịch sử Qvề hoặc dữ liệu quá cũ thì trả `unavailable`.
 
-- ??t ph?n d?ng pipeline h?i c?u, ki?m th? t?nh nh?n qu?, chu?n h?a ch? t? train v? suy lu?n portable t??ng ???ng sklearn.
-- **Ch?a ??t n?ng l?c m? h?nh Ridge ?? thay baseline ho?c ??a v?o v?n h?nh ch?nh th?c.**
-- Ch?a x?c minh known_at l?ch s?, s? 0/thi?u c?a m?a c?, to?n b? m?c ng?y Qcm v? kh? n?ng b?t ??nh trong test ??c l?p.
-- Kh?ng hu?n luy?n l?p ?? ?u?i theo test 2026. Giai ?o?n n?y ?? ???c xem k?t qu?; c?c phi?n b?n ti?p theo c?n validation ???c thi?t k? l?i tr?n development v? m?t giai ?o?n t??ng lai m?i l?m test cu?i.
+Dataset CSV, manifest, snapshot nguồn, dự báo test và báo cáo JSON được giữ local ngoài Git. Checksum dataset: `{m['dataset_sha256']}`. Không tải dataset nghiệp vụ hoặc credential lên dịch vụ ngoài.
 
-H??ng ti?p theo: x?c minh c?c ngu?n/?? tr?, duy tr? d? b?o baseline ghi tr??c k?t qu? trong ch? ?? shadow, t?ch l?y c?c ??t m?a?Qv? m?i v? forecast NWP ??ng th?i ?i?m. Ch? x?t th?m m? h?nh phi tuy?n/quantile khi c? giao th?c validation v? test m?i. Kh?ng ph?t l?nh v?n h?nh h? t? b?n th? nghi?m n?y.
+## Kết luận nghiệm thu
 
-Bi?u ??: [evaluation.png]({chart.resolve().as_posix()}).
+- Đạt phần xây dựng pipeline hồi cứu, kiểm thử tính nhân quả, chuẩn hóa chỉ từ tập huấn luyện và suy luận portable tương đương scikit-learn.
+- **Chưa đạt năng lực mô hình Ridge để thay baseline hoặc đưa vào vận hành chính thức.**
+- Chưa xác minh thời điểm dữ liệu lịch sử thực sự sẵn có, ý nghĩa số 0/thiếu của mưa cũ, toàn bộ mốc ngày Qcm và khả năng bắt đỉnh trên test độc lập.
+- Không huấn luyện lặp để đuổi theo test 2026. Giai đoạn này đã được xem kết quả; phiên bản tiếp theo cần tập xác thực được thiết kế trên dữ liệu phát triển và một giai đoạn tương lai mới làm kiểm tra cuối.
+
+Hướng tiếp theo: xác minh nguồn và độ trễ; duy trì dự báo baseline được ghi trước kết quả trong chế độ theo dõi thử; tích lũy các đợt mưa–Qvề mới và dự báo NWP đúng thời điểm. Chỉ xét thêm mô hình phi tuyến hoặc quantile khi có giao thức đánh giá và tập test mới. Không phát lệnh vận hành hồ từ bản thử nghiệm này.
+
+Biểu đồ: [evaluation.png]({chart.resolve().as_posix()}).
 """
-    args.report.write_text(text,encoding="utf-8")
-    print(str(args.report));print(str(chart))
+    args.report.write_text(text, encoding="utf-8")
+    print(str(args.report))
+    print(str(chart))
 
 
-if __name__=="__main__":main()
+if __name__ == "__main__":
+    main()

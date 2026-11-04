@@ -52,3 +52,11 @@ Includes future-input invariance, target/source correctness, missing calendar da
 ## Prospective B0 shadow tracking
 
 Implemented separately in backend migration 0025, with automatic schedule OFF by default. See [docs/inflow-b0-shadow.md](../../docs/inflow-b0-shadow.md) from the repository root (path: docs/inflow-b0-shadow.md). Commands: publish_inflow_b0_sh (--dry-run optional), reconcile_inflow_b0_sh, report_inflow_b0_sh. These read the current hydrology source directly, do not rely on the historical source JSON and cannot backdate forecasts. One real local future-target forecast was published for testing; no target has yet ended or been scored. This does not qualify Ridge v1 or enable operational control.
+
+## Code style, encoding and v2 proposal
+
+The three scripts are formatted with Black (79-column target); statement compression was removed without changing their AST/algorithm. Development-only formatter: `python -m pip install -r research/inflow_sh/requirements-dev.txt`, then `python -m black --line-length 79 --check research/inflow_sh/train.py research/inflow_sh/predict.py research/inflow_sh/report.py`.
+
+Run `python -m unittest research.inflow_sh.test_training research.inflow_sh.test_report_encoding` in the research environment. The encoding check requires UTF-8 without BOM and Vietnamese literals intact in report.py. Markdown output is regenerated from frozen v1 reports, not by retraining.
+
+See [protocol-v2.md](protocol-v2.md) for the proposed wider alpha range, season/nonlinear features, asymmetric loss and as-of NWP inputs for D/D+1. These are not changes to v1 and do not establish improved skill. 2026 is already exposed; new final claims need a fresh evaluation period.
