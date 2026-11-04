@@ -95,6 +95,65 @@ class ForecastDatabaseTests(TestCase):
         with patch("thongsothuyvan.rain_forecast_services.fetch_forecast", return_value=self.normalized):
             return refresh_forecasts()
 
+    def test_plant_filter_and_point_failure_are_isolated(self):
+        other = RainForecastLocation.objects.create(
+            code="test_sh_other", plant="songhinh", name="Other SH",
+            latitude=12.7, longitude=108.8)
+        vs = RainForecastLocation.objects.create(
+            code="test_vs_scope", plant="vinhson", name="VS",
+            latitude=14, longitude=108)
+
+        def fetch(latitude, longitude):
+            if float(latitude) == float(other.latitude):
+                raise ForecastError("http_401")
+            return normalize_forecast(payload(), True)
+
+        with patch("thongsothuyvan.rain_forecast_services.fetch_forecast", side_effect=fetch) as upstream:
+            result = refresh_forecasts(plant="songhinh")
+        self.assertEqual(upstream.call_count, 2)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["locations"], {self.location.code: "success", other.code: "http_401"})
+        self.assertFalse(vs.fetches.exists())
+        self.assertEqual(location_forecast(self.location)["status"], "fresh")
+        self.assertEqual(location_forecast(other)["status"], "unavailable")
+
+    def test_six_sh_seed_points_keep_identity_and_api_scope(self):
+        from decimal import Decimal
+        from importlib import import_module
+        from django.apps import apps
+        from django.db import connection
+
+        migration = import_module("thongsothuyvan.migrations.0026_songhinh_forecast_points")
+        point = RainForecastLocation.objects.get(code="songhinh_036605")
+        point.note = "Retain operator configuration"
+        point.save(update_fields=["note"])
+        migration.seed(apps, SimpleNamespace(connection=connection))
+        point.refresh_from_db()
+        self.assertEqual(point.note, "Retain operator configuration")
+        codes = ["songhinh"] + [p[0] for p in migration.POINTS]
+        RainForecastLocation.objects.filter(code__in=codes).update(enabled=True)
+        self.location.enabled = False
+        self.location.save(update_fields=["enabled"])
+        self.assertEqual(RainForecastLocation.objects.filter(code__in=codes).count(), 6)
+        for code, _, station, latitude, longitude in migration.POINTS:
+            row = RainForecastLocation.objects.get(code=code)
+            self.assertEqual((row.station_code, row.latitude, row.longitude),
+                             (station, Decimal(latitude), Decimal(longitude)))
+        self.assertEqual(RainForecastLocation.objects.get(code="songhinh").station_code, "036604")
+        with patch("thongsothuyvan.rain_forecast_services.fetch_forecast", side_effect=lambda *args: normalize_forecast(payload(), True)):
+            result = refresh_forecasts(plant="songhinh")
+        self.assertEqual(set(result["locations"]), set(codes))
+        self.assertEqual(RainForecastRevision.objects.filter(location__code__in=codes).count(), 6)
+        request = APIRequestFactory().get("/?plant=songhinh")
+        force_authenticate(request, user=SimpleNamespace(is_authenticated=True, is_superuser=True))
+        with patch("thongsothuyvan.rain_forecast_services.fetch_forecast") as upstream:
+            response = RainForecastAPIView.as_view()(request)
+        upstream.assert_not_called()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({r["code"] for r in response.data["locations"]}, set(codes))
+        self.assertTrue(all(len(r["daily"]) == 7 for r in response.data["locations"]))
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+
     def test_revision_reuse_change_and_stale_on_failure(self):
         self.assertEqual(self.refresh()["status"], "success")
         self.refresh()

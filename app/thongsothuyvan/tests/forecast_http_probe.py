@@ -14,6 +14,15 @@ assert len(data["daily"]) == 7 and len(data["hourly"]) == 168
 assert data["daily"][0]["precipitation"] == 0
 assert data["daily"][2]["precipitation"] is None
 print("PASS real HTTP: normalized 7 days / 168 hours / zero and missing")
+for latitude, longitude in [
+    (12.791422, 108.929139), (12.765636, 108.889556),
+    (12.620500, 108.829553), (12.723367, 108.793156),
+    (12.817322, 108.950100),
+]:
+    point = fetch_forecast(latitude, longitude)
+    assert len(point["daily"]) == 7 and len(point["hourly"]) == 168
+    assert point["grid_latitude"] == latitude and point["grid_longitude"] == longitude
+print("PASS real HTTP: five additional SH request coordinates and fixture responses")
 for lat, code in [(0, "http_500"), (1, "http_429"), (2, "http_401"), (3, "connection_failed")]:
     try:
         fetch_forecast(lat, 108)

@@ -1,0 +1,21 @@
+name: rain-forecast
+verified_on: '2026-10-29'
+scope: Local HTTP protocol simulation, not forecast accuracy or provider entitlement
+provider_contract: https://open-meteo.com/en/docs
+caller: app/thongsothuyvan/rain_forecast_provider.py
+probe: app/thongsothuyvan/tests/forecast_http_probe.py
+run: postman simulation run postman/simulations/rain-forecast.sim.yaml --port 4910 --no-history --output ndjson
+assumptions:
+  - Requests remain one coordinate pair at a time with forecast_days=7 and Vietnam timezone.
+  - Synthetic coordinates in the fixture response echo the requested point; live grids may differ.
+  - The fixture has no provider credentials and is never used to populate the live database.
+observed:
+  - Six SH coordinate requests reached the simulation and normalized to seven days and 168 hourly rows.
+  - Zero remained zero and null remained missing.
+  - HTTP 500, 429, 401, delayed responses and refused connections produced expected safe errors.
+separate_live_evidence:
+  - Local collection on 2026-10-29 succeeded for all six SH points.
+  - Original dam and UBND Song Hinh returned the same grid coordinates in that snapshot.
+unverified:
+  - Basin representation and independent predictive contribution of each point.
+  - Future grid stability, forecast accuracy and production network behavior.

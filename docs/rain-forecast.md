@@ -17,6 +17,36 @@ The feature is OFF by default. No production configuration or remote service is 
 
 ## Storage and compatibility
 
+### Song Hinh: six forecast points (29 October 2026)
+
+Migration `0026_songhinh_forecast_points` adds five configured, enabled points using the user-provided VRAIN coordinates. The original `songhinh` / station `036604` remains the dam point, including its existing history and chatbot/report meaning. Existing location codes and operator edits are not overwritten by the seed.
+
+| Code | VRAIN station | Label | Latitude | Longitude |
+|---|---|---|---:|---:|
+| songhinh | 036604 | Đập Tràn | 12.926840 | 108.946392 |
+| songhinh_036605 | 036605 | Thôn 10 Ea M’Đoal | 12.791422 | 108.929139 |
+| songhinh_036606 | 036606 | Ea M’đoan | 12.765636 | 108.889556 |
+| songhinh_036607 | 036607 | Ea Trang | 12.620500 | 108.829553 |
+| songhinh_036608 | 036608 | Cư Króa | 12.723367 | 108.793156 |
+| songhinh_036620 | 036620 | UBND xã Sông Hinh | 12.817322 | 108.950100 |
+
+These are point forecasts at station coordinates, not verified subbasins or a basin-average forecast. No weighting or Qve model change is introduced. Requested coordinates and returned grid coordinates remain in each immutable revision. Coincident grid coordinates do not make points independent; distinct coordinates do not prove independent model information either. The legacy `957833` alias is not seeded as another forecast point.
+
+The GET contract remains a list of enabled locations; SH now returns six if all six are enabled. Clients must not assume one SH location. Authorization and DB-only GET are unchanged. VS remains three locations. Current chatbot/report calls at the original dam coordinates continue to read that original point.
+
+Manual local refresh can be restricted to SH:
+
+```bash
+python manage.py migrate
+python manage.py refresh_rain_forecast --plant songhinh
+```
+
+Omitting `--plant` retains the existing all-enabled-points behavior, including scheduled collection. With all nine SH/VS points enabled and eight batches/day, nominal usage is 72 point requests/day before retries and other callers; verify the configured provider allowance. The global flag still gates collection. This change does not enable a disabled global flag or deploy to Orange Pi.
+
+Each point retains its own revision/fetch/lease. One failed point makes a batch partial without replacing successful points. Rollback keeps history: disable the five new locations explicitly if needed rather than deleting rows/reversing history. Once migrated on any environment with collection enabled, its existing scheduler will include the new enabled points.
+
+`audit_inflow_v2_sh --location-code songhinh_036606 --output NEW.json` audits a single point. Default `songhinh` preserves the original dam audit. This is not a six-point readiness audit: a future multi-point dataset must explicitly define required points, missing-point handling, as-of joins and basin representation.
+
 Migration 0023 creates locations, immutable revision documents, fetch audit records and database leases. Seeds the four user-provided VRAIN points without overwriting an existing code. Ho B is explicitly labelled a station at Son Lang, not a verified dam coordinate.
 
 Hourly and daily series are stored together in revision JSON rather than separate point tables in the initial plan. This reduces joins and prevents mixing forecast editions. It retains normalized hourly intervals, model/parser metadata and requested/returned coordinates. Index location + receipt supports latest/history reads. Export/analysis can unpack the arrays; do not change historical revisions in place.

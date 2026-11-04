@@ -17,13 +17,18 @@ logger = logging.getLogger(__name__)
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
-def refresh_forecasts():
+def refresh_forecasts(*, plant=None):
+    if plant is not None and plant not in {"songhinh", "vinhson"}:
+        raise ValueError("Invalid forecast plant")
     if not getattr(settings, "RAIN_FORECAST_ENABLED", False):
         return {"status": "disabled"}
     token = str(uuid.uuid4())
     # Per-location leases bound individual HTTP calls, not an unbounded batch.
     results = {}
-    for location in RainForecastLocation.objects.filter(enabled=True).order_by("code"):
+    locations = RainForecastLocation.objects.filter(enabled=True)
+    if plant is not None:
+        locations = locations.filter(plant=plant)
+    for location in locations.order_by("code"):
         now = timezone.now()
         RainForecastLock.objects.get_or_create(name=location.code, defaults={"token": "", "expires_at": now})
         acquired = RainForecastLock.objects.filter(name=location.code, expires_at__lte=now).update(
