@@ -29,6 +29,8 @@ RUN pip install --upgrade pip setuptools wheel && \
     fi && \
     pip install -r /tmp/requirements.txt && \
     if [ "$DEV" = "true" ]; then pip install -r /tmp/requirements.dev.txt; fi && \
+    pip check && \
+    python -c "from types import SimpleNamespace; from kombu.transport.redis import Channel; Channel._get_client(SimpleNamespace(global_keyprefix=''))" && \
     rm -rf /root/.cache /tmp/*
 
 
