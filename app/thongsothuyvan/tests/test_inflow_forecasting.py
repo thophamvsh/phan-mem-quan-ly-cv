@@ -11,6 +11,14 @@ def source_fixture():
 
 
 class InflowForecastingTests(unittest.TestCase):
+    def test_production_schema_and_source_provenance(self):
+        source = source_fixture()
+        source["schema_version"] = "sh-production-source-v2"
+        source["qve_source"] = "ThongsoSanxuat.cot_i"
+        self.assertTrue(build_dataset(source)[0])
+        source["qve_source"] = "ThongSoThuyVanThucTe.qve"
+        with self.assertRaises(ValueError):
+            prepare_sources(source)
     def test_future_values_do_not_change_features_or_source_ids(self):
         source=source_fixture();issue=datetime(2024,1,20,7,30,tzinfo=VN)
         before=features_at(source,issue)

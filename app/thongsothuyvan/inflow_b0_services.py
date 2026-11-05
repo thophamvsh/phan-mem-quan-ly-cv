@@ -70,7 +70,7 @@ def publish_b0(*,manual=False,dry_run=False):
             if issue_date!=today:
                 return {"status":"unavailable","reason":"date_changed_retry"} if dry_run else finish(run,"unavailable",details={"reason":"date_changed_retry"})
             target=today+timedelta(days=1)
-            snapshot={"table":"ThongsoSanxuat","field":"cot_i","id":source.pk,"ngay":str(source.ngay),"qve":finite_nonnegative(source.qve),"created_at":source.created_at.isoformat(),"updated_at":None,"captured_at":issued.isoformat(),"approval_basis":"operator_designated_production_source; approval and modification timestamps not recorded"}
+            snapshot={"table":"ThongsoSanxuat","field":"cot_i","id":source.pk,"ngay":str(source.ngay),"qve":finite_nonnegative(source.qve),"created_at":source.created_at.isoformat(),"updated_at":source.updated_at.isoformat() if source.updated_at else None,"captured_at":issued.isoformat(),"approval_basis":"operator_designated_production_source; approval timestamp not recorded; historical versions only since tracking deployment"}
             flags=["experimental_baseline","not_for_automatic_operation"]
             if (today-source.ngay).days>1:flags.append("older_than_previous_day")
             scheduled=datetime.combine(today,time(7,30),VN)
@@ -104,7 +104,7 @@ def reconcile_b0(*,manual=False,target_day=None,limit=500):
                 value=finite_nonnegative(actual.qve) if actual else None
                 status="invalid_actual" if len(rows)>1 else "missing_actual" if actual is None else "invalid_actual" if value is None else "verified"
                 raw_value=float(actual.qve) if actual is not None and actual.qve is not None and math.isfinite(actual.qve) else None
-                snapshot={"raw_qve":raw_value,"table":"ThongsoSanxuat","field":"cot_i","id":actual.pk if actual else None,"ngay":str(forecast.target_day),"qve":value,"created_at":actual.created_at.isoformat() if actual else None,"updated_at":None,"invalid_value":value is None and actual is not None}
+                snapshot={"raw_qve":raw_value,"table":"ThongsoSanxuat","field":"cot_i","id":actual.pk if actual else None,"ngay":str(forecast.target_day),"qve":value,"created_at":actual.created_at.isoformat() if actual else None,"updated_at":actual.updated_at.isoformat() if actual and actual.updated_at else None,"captured_at":checked.isoformat(),"duplicate_count":len(rows),"invalid_value":status=="invalid_actual"}
                 # Only value/status/identity changes create an evaluation revision.
                 mark=fingerprint({"table":snapshot["table"],"field":snapshot["field"],"status":status,"source_record_id":snapshot["id"],"day":snapshot["ngay"],"qve":value,"raw_qve":raw_value})
                 latest=forecast.evaluations.order_by("-revision").first()

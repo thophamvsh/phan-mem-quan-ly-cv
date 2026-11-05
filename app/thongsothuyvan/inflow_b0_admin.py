@@ -1,11 +1,22 @@
 from django.contrib import admin
 from .inflow_b0_models import InflowB0Forecast,InflowB0Run,InflowB0Evaluation
+from .inflow_b0_models import InflowB0InputCheck, ProductionQveRevision
 
 
 class B0ReadOnlyAdmin(admin.ModelAdmin):
     def has_add_permission(self,request):return False
     def has_change_permission(self,request,obj=None):return False
     def has_delete_permission(self,request,obj=None):return False
+
+
+@admin.register(InflowB0InputCheck)
+class InputCheckAdmin(B0ReadOnlyAdmin):
+    list_display = ("day", "status", "checked_at", "delivery_status")
+
+
+@admin.register(ProductionQveRevision)
+class QveRevisionAdmin(B0ReadOnlyAdmin):
+    list_display = ("record_id", "recorded_at", "operation")
 
 
 @admin.register(InflowB0Forecast)

@@ -4,7 +4,14 @@
 
 ## What is implemented
 
-- Read-only PostgreSQL source export: approved-target candidates from `ThongSoThuyVanThucTe.qve`, Qcm from production `cot_j`, six daily rain fields. No Google/VRAIN requests during training.
+- Read-only PostgreSQL source export now uses `ThongsoSanxuat.cot_i` (Qve), `cot_g` (level), `cot_j` (Qcm), and six daily rain fields. New schema: `sh-production-source-v2`. No Google/VRAIN requests during training.
+
+As of 2026-11-05 train defaults to the new production schema. Frozen v1 results
+above used the old hydrology source and have NOT been rerun on production data.
+Reproducing those old snapshots requires `--allow-legacy-hydrology`; use a new
+output directory. New artifacts carry source provenance and cannot be mixed with
+old-source snapshots in predict.py. Database history starts at migration 0028,
+not at historical observation dates; prior availability remains an assumption.
 - Pure Python causal feature builder. Issue 07:30 D, target D+1; assumed availability at observation day + lag, 07:00. This is retrospective hindcast, not reconstructed actual approval history.
 - B0/B1 and 20 Ridge candidates selected only on validation 2025, training labels purged against next fold issue time. Fixed 2026 results are already exposed and must not be reused for new final model selection.
 - Chronological reports, nested retrospective LOFEO, lag=2 sensitivity, CSV/manifest/checksums, portable JSON coefficients with exact preprocessing, and default baseline fallback for the unqualified candidate.

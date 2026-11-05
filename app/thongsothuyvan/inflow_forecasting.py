@@ -1,7 +1,7 @@
 """Causal daily SH feature builder and dependency-light Ridge inference.
 
 Historical availability is an explicit hindcast assumption, NOT a reconstruction
-of actual approvals. Daily Qve target uses approved hydrology, never production Qve.
+of actual approvals. New exports use production Qve; legacy v1 is retained only for explicit reproduction.
 """
 import hashlib
 import json
@@ -49,8 +49,10 @@ def calendar_index(rows,key):
 
 
 def prepare_sources(snapshot):
-    if snapshot.get("schema_version")!="sh-source-v1" or snapshot.get("plant")!="songhinh":
+    if snapshot.get("schema_version") not in {"sh-source-v1","sh-production-source-v2"} or snapshot.get("plant")!="songhinh":
         raise ValueError("Unsupported source schema or plant")
+    if snapshot["schema_version"] == "sh-production-source-v2" and snapshot.get("qve_source") != "ThongsoSanxuat.cot_i":
+        raise ValueError("Production source metadata mismatch")
     hydro,hd=calendar_index(snapshot["hydrology"],"ngay")
     production,pd=calendar_index(snapshot["production"],"thoi_gian")
     rain,rd=calendar_index(snapshot["rain"],"Thoi_gian")

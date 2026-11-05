@@ -1,0 +1,30 @@
+purpose:
+  stands_in_for: Telegram sendMessage, synthetic local-only responses
+  unblocks: B0 notification failure handling without sending real messages
+assumptions:
+  - id: caller-error-handling
+    status: supported
+    claim: Caller returns safe failure on 403, HTML 502, ok=false and read timeout in the tested simulation.
+    reason: Real requests transport exercised against Postman, not a stubbed response.
+    verification: 2026-11-05 b0_telegram_probe passed five cases; simulation logged five POST requests, delayed response 15010ms exceeded the 10s read timeout.
+    source: app/thongsothuyvan/tests/b0_telegram_probe.py; postman/mocks/b0-telegram/default.js
+    updated_at: "2026-11-05"
+  - id: live-delivery
+    status: unknown
+    claim: Production bot credentials and chat permission allow delivery.
+    reason: No live messages or secrets used. Owner mock lookup skipped because CLI status is unsupported; fixture follows existing caller contract.
+    verification: Synthetic TEST token only; production check --notify still required.
+    source: app/thongsothuyvan/inflow_b0_monitor.py
+    updated_at: "2026-11-05"
+  - id: retry-duplicates
+    status: unknown
+    claim: Retrying an ambiguous timed-out message cannot duplicate a Telegram message.
+    reason: Telegram delivery may succeed before the response is lost; database dedup only records acknowledged sends.
+    verification: Not guaranteed; failed sends retry on later check, not immediately in an unbounded loop.
+    source: app/thongsothuyvan/inflow_b0_monitor.py
+    updated_at: "2026-11-05"
+fingerprints:
+  - id: local-20261105
+    date: "2026-11-05"
+    commit: f54c55bba4bfc92a2e81054b25678a778a471174 plus working-tree changes
+    cli: 1.76.0

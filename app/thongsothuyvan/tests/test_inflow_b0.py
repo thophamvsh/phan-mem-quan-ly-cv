@@ -36,7 +36,7 @@ class B0ShadowTests(TestCase):
         self.assertEqual(snapshot["table"], "ThongsoSanxuat")
         self.assertEqual(snapshot["field"], "cot_i")
         self.assertEqual(snapshot["qve"], 100)
-        self.assertIsNone(snapshot["updated_at"])
+        self.assertIsNotNone(snapshot["updated_at"])
         self.assertNotIn("sync-missing-thuy-van-thuc-te-daily", settings.CELERY_BEAT_SCHEDULE)
 
     def test_duplicate_daily_production_is_not_arbitrarily_selected(self):

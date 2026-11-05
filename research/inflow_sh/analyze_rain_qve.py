@@ -334,7 +334,7 @@ def main():
         parser.error("Refusing to overwrite existing output")
     source = json.loads(args.source.read_text(encoding="utf-8"))
     if (
-        source.get("schema_version") != "sh-source-v1"
+        source.get("schema_version") not in {"sh-source-v1", "sh-production-source-v2"}
         or source.get("plant") != "songhinh"
     ):
         parser.error("Expected SH source snapshot v1")

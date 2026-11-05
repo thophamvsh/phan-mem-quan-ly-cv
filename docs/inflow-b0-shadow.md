@@ -4,11 +4,11 @@ Trạng thái 26/10/2026: đã triển khai và thử trên local; **lịch mặ
 
 ## Quy tắc dự báo
 
-B0 = Qvề hợp lệ gần nhất từ `ThongsoSanxuat.cot_i`, `nha_may=songhinh`, thuộc ngày đã kết thúc. Từ 05/11/2026 cả publish và reconcile dùng nguồn sản xuất này, không fallback sang Thủy văn thực tế. Ngày được lấy từ `thoi_gian` theo Asia/Ho_Chi_Minh, kể cả khi lưu UTC. Nhãn là trung bình ngày 00:00–24:00 giờ Việt Nam, m³/s. Bảng không có updated_at hay giờ duyệt: snapshot ghi created_at, thời điểm capture và updated_at=null, không giả định biết lịch sử sửa đổi.
+B0 = Qvề hợp lệ gần nhất từ `ThongsoSanxuat.cot_i`, `nha_may=songhinh`, thuộc ngày đã kết thúc. Từ 05/11/2026 cả publish và reconcile dùng nguồn sản xuất này, không fallback sang Thủy văn thực tế. Ngày được lấy từ `thoi_gian` theo Asia/Ho_Chi_Minh, kể cả khi lưu UTC. Nhãn là trung bình ngày 00:00–24:00 giờ Việt Nam, m³/s. Bảng có updated_at và trigger lịch sử PostgreSQL từ 0027–0028; dữ liệu cũ có baseline và updated_at=null. Không giả định biết phiên bản trước triển khai.
 
 Ngày có nhiều bản ghi sản xuất không được chọn tùy ý: publish bỏ qua ngày mơ hồ, reconcile ghi invalid_actual. Dự báo đã phát hành giữ nguyên, kể cả dự báo dùng nguồn thủy văn cũ. Reconcile tạo revision mới với tên bảng/trường nguồn trong fingerprint; các revision cũ vẫn còn.
 
-Đã bỏ lịch Celery Beat tự đồng bộ Thủy văn thực tế 08:00. Đồng bộ thủ công vẫn giữ; các lịch realtime, mưa và B0 không đổi. Sau triển khai cần recreate cả app, worker và celery-beat để dùng cùng mã mới. Không cần migration. Chạy publish --dry-run trước, sau đó publish và reconcile; không xóa lịch sử để chạy lại dự báo cùng ngày. Thay đổi này không chuyển nguồn của bộ dữ liệu nghiên cứu/huấn luyện offline.
+Đã bỏ lịch Celery Beat tự đồng bộ Thủy văn thực tế 08:00. Đồng bộ thủ công vẫn giữ; lịch realtime/mưa không đổi, B0 thêm kiểm tra 07:15 và reconcile 09:15. Sau triển khai cần recreate cả app, worker và celery-beat để dùng cùng mã mới. Bản mở rộng này cần migration 0027–0028 sau backup. Chạy publish --dry-run trước, sau đó publish và reconcile; không xóa lịch sử để chạy lại dự báo cùng ngày. Exporter/audit/train cũng dùng sản xuất qua schema sh-production-source-v2; xem inflow-b0-readiness.md.
 
 Phát hành thực tế vào ngày D, đích là ngày D+1. Lệnh chỉ dùng đồng hồ server hiện tại; không có tùy chọn backdate issue_time hoặc tạo dự báo cho ngày đích quá khứ. `scheduled_for` là mốc 07:30 D; `issued_at` là giờ thực sự phát hành. Lần chạy muộn hơn 07:45 có cờ phát hành muộn, không được đổi ngược về 07:30.
 

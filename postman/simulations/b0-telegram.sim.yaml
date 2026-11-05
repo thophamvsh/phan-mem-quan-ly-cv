@@ -1,0 +1,5 @@
+simulation: b0-telegram
+routing: path
+mocks:
+  - routeKey: telegram
+    path: ../mocks/b0-telegram/default.js

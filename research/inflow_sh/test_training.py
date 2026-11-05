@@ -5,6 +5,36 @@ from .train import fit, parity_check, before_fit, metrics
 
 
 class TrainingTests(unittest.TestCase):
+    def test_training_rejects_legacy_source_without_explicit_flag(self):
+        import json
+        import tempfile
+        import io
+        from pathlib import Path
+        from unittest.mock import patch
+        from .train import main
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)/"source.json"
+            source.write_text(json.dumps({"schema_version": "sh-source-v1"}))
+            with patch("sys.argv", ["train", "--source", str(source), "--output", str(Path(folder)/"out")]), patch("sys.stderr", new_callable=io.StringIO):
+                with self.assertRaises(SystemExit) as error:
+                    main()
+                self.assertEqual(error.exception.code, 2)
+
+    def test_predict_rejects_production_source_with_old_model(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from .predict import main
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)/"source.json"
+            model = Path(folder)/"model.json"
+            source.write_text(json.dumps({"schema_version": "sh-production-source-v2", "qve_source": "ThongsoSanxuat.cot_i"}))
+            model.write_text("{}")
+            with patch("sys.argv", ["predict", "--source", str(source), "--model", str(model), "--issue-time", "2026-11-05T07:30:00+07:00"]):
+                with self.assertRaisesRegex(ValueError, "provenance mismatch"):
+                    main()
+
     def test_preprocessing_uses_train_only_and_portable_parity(self):
         rows = [
             {"features": {"x": x, "z": None}, "target_qve": 2 * x + 1}

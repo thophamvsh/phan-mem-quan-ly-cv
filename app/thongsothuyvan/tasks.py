@@ -220,8 +220,17 @@ def publish_inflow_b0_sh_task():
 
 
 @shared_task
+def check_inflow_b0_sh_task():
+    from .inflow_b0_monitor import check_input
+    return check_input()
+
+
+@shared_task
 def reconcile_inflow_b0_sh_task():
     from .inflow_b0_services import reconcile_b0
     result=reconcile_b0()
     if result["status"]=="error":raise RuntimeError("SH B0 reconciliation failed; inspect InflowB0Run")
+    if result["status"] != "disabled":
+        from .inflow_b0_monitor import check_input
+        check_input()
     return result

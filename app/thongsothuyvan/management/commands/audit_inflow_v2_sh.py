@@ -62,7 +62,6 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         from thongsothuyvan.models import (
-            ThongSoThuyVanThucTe,
             ThongsoSanxuat,
             TramDoMuaVrain,
         )
@@ -89,11 +88,8 @@ class Command(BaseCommand):
                 cursor.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
-            hydro = list(
-                ThongSoThuyVanThucTe.objects.filter(nha_may="songhinh").values(
-                    "id", "ngay", "qve", "created_at", "updated_at"
-                )
-            )
+            from thongsothuyvan.inflow_production_source import hydrology_rows
+            hydro = hydrology_rows()
             production = list(
                 ThongsoSanxuat.objects.filter(nha_may="songhinh").values(
                     "thoi_gian", "cot_j"
@@ -255,6 +251,7 @@ class Command(BaseCommand):
             row["past_qve_valid"] = len(past) == 1 and finite(past[0]["qve"])
             row["past_qve_current_version_known_asof"] = (
                 row["past_qve_valid"]
+                and past[0]["updated_at"] is not None
                 and max(past[0]["created_at"], past[0]["updated_at"]) <= issued
             )
             prod = pd.get(current - timedelta(days=1), [])
@@ -310,6 +307,7 @@ class Command(BaseCommand):
                     for group in episodes
                 ]
         report = {
+            "qve_source": "ThongsoSanxuat.cot_i",
             "schema_version": "sh-v2-inventory-v1",
             "snapshot_at": now,
             "read_only": True,

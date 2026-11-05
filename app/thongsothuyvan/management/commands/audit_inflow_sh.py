@@ -62,16 +62,16 @@ class Command(BaseCommand):
         rain_fields=["Dap_Tran","Thon_10_Xa_Ea_M_Doal","Xa_Ea_M_doan","Xa_Ea_Trang","Cu_Kroa","UBND_xa_Song_Hinh"]
         rain=list(TramDoMuaVrain.objects.order_by("Thoi_gian").values("Thoi_gian","sync_status",*rain_fields))
         rain_dates=Counter(row["Thoi_gian"].astimezone(VN).date() for row in rain)
-        events=candidate_events(hydro,options["threshold"],options["bridge_days"])
-        overlap=sorted({day for day,value in hydro.items() if finite(value) is not None}&set(rain_dates))
+        events=candidate_events(production,options["threshold"],options["bridge_days"])
+        overlap=sorted({day for day,value in production.items() if finite(value) is not None}&set(rain_dates))
         snapshots=SongHinhRealtimeSnapshot.objects.aggregate(rows=Count("id"),first=Min("time_stamp"),last=Max("time_stamp"),qve_nonnull=Count("qve_tinh_toan"))
         aliases=[]
         for code in ["957833","036606","036605"]:
             station=VrainStation.objects.filter(provider="vrain",source_station_code=code).first()
             stats=VrainSourceSample.objects.filter(station=station).aggregate(samples=Count("id"),first=Min("source_timestamp"),last=Max("source_timestamp")) if station else {}
             aliases.append({"code":code,"present_in_catalog":bool(station),"enabled":station.enabled if station else None,"name":station.name if station else None,**stats})
-        years={str(y):{"days_above_threshold":sum(e["days_above_threshold"] for e in candidate_events({d:v for d,v in hydro.items() if d.year==y},options["threshold"],options["bridge_days"])),"events_starting_in_year":sum(e["start"].year==y for e in events)} for y in sorted(set(d.year for d in hydro))}
-        return {"generated_at":timezone.now(),"plant":"songhinh","database_vendor":connection.vendor,"read_only":True,
+        years={str(y):{"days_above_threshold":sum(e["days_above_threshold"] for e in candidate_events({d:v for d,v in production.items() if d.year==y},options["threshold"],options["bridge_days"])),"events_starting_in_year":sum(e["start"].year==y for e in events)} for y in sorted(set(d.year for d in production))}
+        return {"qve_source":"ThongsoSanxuat.cot_i","generated_at":timezone.now(),"plant":"songhinh","database_vendor":connection.vendor,"read_only":True,
                 "interpretation":"Retrospective audit only. Daily means, units, time boundaries, source provenance and operational availability are unverified; candidate events are not verified floods.",
                 "daily_hydrology":{"first":min(hydro,default=None),"last":max(hydro,default=None),"distribution":distribution(hydro.values()),"duplicate_days_excluded":hydro_duplicates},
                 "daily_production":{"first":min(production,default=None),"last":max(production,default=None),"distribution":distribution(production.values()),"duplicate_days_excluded":production_duplicates},

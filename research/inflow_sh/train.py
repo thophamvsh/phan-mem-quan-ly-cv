@@ -279,6 +279,7 @@ def dump(path, data):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, type=Path)
+    parser.add_argument("--allow-legacy-hydrology", action="store_true", help="Explicit reproduction of frozen v1 only")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--lag-days", type=int, choices=[1, 2], default=1)
     parser.add_argument("--event-checks", action="store_true")
@@ -286,6 +287,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     source = json.loads(args.source.read_text(encoding="utf-8"))
+    if not args.allow_legacy_hydrology and source.get("schema_version") != "sh-production-source-v2":
+        parser.error("Export production source first; legacy reproduction requires --allow-legacy-hydrology")
     rows, meta = build_dataset(source, args.lag_days)
     train = [r for r in rows if r["target_day"] < "2025-01-01"]
     validation = [
@@ -400,6 +403,8 @@ def main():
         "protocol": "fixed chronological split; 20 Ridge candidates selected only on 2025; nonnegative predictions",
     }
     model["fallback_baseline"] = best_baseline
+    model["qve_source"] = source["qve_source"]
+    model["source_schema"] = source["schema_version"]
     model["qualification"] = report["qualification"]
     model["checksum"] = digest(
         {k: v for k, v in model.items() if k != "checksum"}

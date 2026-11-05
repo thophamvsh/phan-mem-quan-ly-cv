@@ -3,6 +3,26 @@ from django.db import models
 from django.db.models import Q,F
 
 
+class InflowB0InputCheck(models.Model):
+    day = models.DateField(unique=True)
+    status = models.CharField(max_length=20, default="pending")
+    checked_at = models.DateTimeField(null=True)
+    details = models.JSONField(default=dict)
+    sent_statuses = models.JSONField(default=list)
+    delivery_status = models.CharField(max_length=30, default="not_needed")
+
+
+class ProductionQveRevision(models.Model):
+    record_id = models.BigIntegerField()
+    recorded_at = models.DateTimeField()
+    operation = models.CharField(max_length=12)
+    old_value = models.JSONField(null=True)
+    new_value = models.JSONField(null=True)
+    # Actor comes from the row, not authenticated session proof for raw SQL.
+    class Meta:
+        ordering = ["-recorded_at", "-pk"]
+
+
 class InflowB0Forecast(models.Model):
     plant=models.CharField(max_length=20,default="songhinh")
     model_version=models.CharField(max_length=40,default="b0-persistence-v1")

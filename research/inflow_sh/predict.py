@@ -29,6 +29,11 @@ def main():
     args = parser.parse_args()
     source = json.loads(args.source.read_text(encoding="utf-8"))
     model = json.loads(args.model.read_text(encoding="utf-8"))
+    if (source.get("schema_version") == "sh-production-source-v2" or model.get("source_schema")) and (
+        model.get("qve_source") != source.get("qve_source")
+        or model.get("source_schema") != source["schema_version"]
+    ):
+        raise ValueError("Model/source provenance mismatch; retrain with production export")
     issue = datetime.fromisoformat(args.issue_time)
     if issue.tzinfo is None:
         raise ValueError("issue-time must include timezone")

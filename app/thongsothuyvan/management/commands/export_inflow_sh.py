@@ -14,16 +14,17 @@ class Command(BaseCommand):
 
     def handle(self,*args,**options):
         from pathlib import Path
-        from thongsothuyvan.models import ThongSoThuyVanThucTe,ThongsoSanxuat,TramDoMuaVrain
+        from thongsothuyvan.models import ThongsoSanxuat,TramDoMuaVrain
         from thongsothuyvan.inflow_forecasting import RAIN_FIELDS
+        from thongsothuyvan.inflow_production_source import SCHEMA, QVE_SOURCE, hydrology_rows
         if connection.vendor!="postgresql":
             raise CommandError("This snapshot exporter requires PostgreSQL read-only transaction")
         with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            data={"schema_version":"sh-source-v1","exported_at":timezone.now().isoformat(),"plant":"songhinh","timezone":"Asia/Ho_Chi_Minh","read_only":True,
-                  "qve_source":"ThongSoThuyVanThucTe.qve","qcm_source":"ThongsoSanxuat.cot_j",
-                  "hydrology":list(ThongSoThuyVanThucTe.objects.filter(nha_may="songhinh").order_by("ngay","pk").values("id","ngay","qve","muc_nuoc_ho","created_at","updated_at")),
+            data={"schema_version":SCHEMA,"exported_at":timezone.now().isoformat(),"plant":"songhinh","timezone":"Asia/Ho_Chi_Minh","read_only":True,
+                  "qve_source":QVE_SOURCE,"availability_basis":"retrospective_assumption; revisions only since tracking deployment","qcm_source":"ThongsoSanxuat.cot_j",
+                  "hydrology":hydrology_rows(),
                   "production":list(ThongsoSanxuat.objects.filter(nha_may="songhinh").order_by("thoi_gian","pk").values("id","thoi_gian","cot_j")),
                   "rain":list(TramDoMuaVrain.objects.order_by("Thoi_gian","pk").values("id","Thoi_gian","sync_status",*RAIN_FIELDS))}
         # Output outside DB transaction; JSON contains measurements, never credentials.

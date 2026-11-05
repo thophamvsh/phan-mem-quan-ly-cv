@@ -116,6 +116,7 @@ class VinhSonRealtimeSnapshot(models.Model):
 
 
 class ThongsoSanxuat(models.Model):
+    updated_at = models.DateTimeField(null=True, blank=True, auto_now=True)
     nha_may = models.CharField(max_length=50, default='songhinh')
     thoi_gian = models.DateTimeField()
 
@@ -386,3 +387,4 @@ class TramDoMuaVrain(models.Model):
 from .vrain_history_models import VrainStation, VrainSyncRun, VrainSourceSample, VrainRainfallRevision, VrainRainfallInterval, VrainSyncLease, VrainBackfillJob  # noqa: F401,E402
 
 from .inflow_b0_models import InflowB0Forecast, InflowB0Run, InflowB0Evaluation  # noqa: F401,E402
+from .inflow_b0_models import InflowB0InputCheck, ProductionQveRevision  # noqa: F401,E402
