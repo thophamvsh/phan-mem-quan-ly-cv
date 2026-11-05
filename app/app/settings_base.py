@@ -140,10 +140,6 @@ CELERY_BEAT_SCHEDULE = {
         "task": "thongsothuyvan.tasks.sync_vrain_daily_rainfall_task",
         "schedule": crontab(hour=7, minute=0),
     },
-    "sync-missing-thuy-van-thuc-te-daily": {
-        "task": "thongsothuyvan.tasks.sync_missing_thuy_van_thuc_te_daily_task",
-        "schedule": crontab(hour=8, minute=0),
-    },
     "clear-old-logs-daily": {
         "task": "core.tasks.clear_old_logs_task",
         "schedule": crontab(hour=2, minute=0),

@@ -5,11 +5,26 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F,OuterRef,Subquery
 from django.utils import timezone
-from .models import ThongSoThuyVanThucTe
+from django.db.models.functions import TruncDate
+from .models import ThongsoSanxuat
 from .inflow_b0_models import InflowB0Forecast,InflowB0Run,InflowB0Evaluation
 
 VN=ZoneInfo("Asia/Ho_Chi_Minh")
 VERSION="b0-persistence-v1"
+
+
+def production_rows(at):
+    # Production has no updated_at: capture current values, never invent an as-of history.
+    return ThongsoSanxuat.objects.filter(nha_may="songhinh", created_at__lte=at).annotate(
+        ngay=TruncDate("thoi_gian", tzinfo=VN), qve=F("cot_i")
+    ).order_by("-thoi_gian", "-pk")
+
+
+def unique_daily_sources(rows):
+    grouped = {}
+    for row in rows:
+        grouped.setdefault(row.ngay, []).append(row)
+    return [items[0] for items in grouped.values() if len(items) == 1]
 
 
 def finite_nonnegative(value):
@@ -42,11 +57,11 @@ def publish_b0(*,manual=False,dry_run=False):
             if existing:
                 result={"status":"already_exists","forecast_id":existing.pk,"issued_at":existing.issued_at.isoformat(),"target_day":str(existing.target_day),"predicted_qve":existing.predicted_qve}
                 return result if dry_run else finish(run,"already_exists",forecast=existing,details={k:v for k,v in result.items() if k not in {"status","forecast_id"}})
-            candidates=ThongSoThuyVanThucTe.objects.filter(nha_may="songhinh",ngay__lt=today,created_at__lte=now,updated_at__lte=now).order_by("-ngay","-pk")
+            candidates=production_rows(now).filter(ngay__lt=today)
             if not dry_run:candidates=candidates.select_for_update()
             # Inspect recent dates only; never silently use an old valid row indefinitely.
             age_limit=getattr(settings,"INFLOW_B0_SH_MAX_SOURCE_AGE_DAYS",2)
-            source=next((row for row in candidates.filter(ngay__gte=today-timedelta(days=age_limit)) if finite_nonnegative(row.qve) is not None),None)
+            source=next((row for row in unique_daily_sources(candidates.filter(ngay__gte=today-timedelta(days=age_limit))) if finite_nonnegative(row.qve) is not None),None)
             if source is None:
                 reason="missing_invalid_or_stale_approved_qve"
                 return {"status":"unavailable","reason":reason} if dry_run else finish(run,"unavailable",details={"reason":reason})
@@ -55,7 +70,7 @@ def publish_b0(*,manual=False,dry_run=False):
             if issue_date!=today:
                 return {"status":"unavailable","reason":"date_changed_retry"} if dry_run else finish(run,"unavailable",details={"reason":"date_changed_retry"})
             target=today+timedelta(days=1)
-            snapshot={"table":"ThongSoThuyVanThucTe","field":"qve","id":source.pk,"ngay":str(source.ngay),"qve":finite_nonnegative(source.qve),"created_at":source.created_at.isoformat(),"updated_at":source.updated_at.isoformat(),"captured_at":issued.isoformat(),"approval_basis":"operator_designated_approved_hydrology_source; separate approval timestamp not recorded"}
+            snapshot={"table":"ThongsoSanxuat","field":"cot_i","id":source.pk,"ngay":str(source.ngay),"qve":finite_nonnegative(source.qve),"created_at":source.created_at.isoformat(),"updated_at":None,"captured_at":issued.isoformat(),"approval_basis":"operator_designated_production_source; approval and modification timestamps not recorded"}
             flags=["experimental_baseline","not_for_automatic_operation"]
             if (today-source.ngay).days>1:flags.append("older_than_previous_day")
             scheduled=datetime.combine(today,time(7,30),VN)
@@ -84,13 +99,14 @@ def reconcile_b0(*,manual=False,target_day=None,limit=500):
             with transaction.atomic():
                 forecast=InflowB0Forecast.objects.select_for_update().get(pk=pk)
                 checked=timezone.now()
-                actual=ThongSoThuyVanThucTe.objects.select_for_update().filter(nha_may="songhinh",ngay=forecast.target_day,created_at__lte=checked,updated_at__lte=checked).first()
+                rows=list(production_rows(checked).select_for_update().filter(ngay=forecast.target_day))
+                actual=rows[0] if len(rows)==1 else None
                 value=finite_nonnegative(actual.qve) if actual else None
-                status="missing_actual" if actual is None else "invalid_actual" if value is None else "verified"
+                status="invalid_actual" if len(rows)>1 else "missing_actual" if actual is None else "invalid_actual" if value is None else "verified"
                 raw_value=float(actual.qve) if actual is not None and actual.qve is not None and math.isfinite(actual.qve) else None
-                snapshot={"raw_qve":raw_value,"table":"ThongSoThuyVanThucTe","field":"qve","id":actual.pk if actual else None,"ngay":str(forecast.target_day),"qve":value,"created_at":actual.created_at.isoformat() if actual else None,"updated_at":actual.updated_at.isoformat() if actual else None,"invalid_value":value is None and actual is not None}
+                snapshot={"raw_qve":raw_value,"table":"ThongsoSanxuat","field":"cot_i","id":actual.pk if actual else None,"ngay":str(forecast.target_day),"qve":value,"created_at":actual.created_at.isoformat() if actual else None,"updated_at":None,"invalid_value":value is None and actual is not None}
                 # Only value/status/identity changes create an evaluation revision.
-                mark=fingerprint({"status":status,"source_record_id":snapshot["id"],"day":snapshot["ngay"],"qve":value,"raw_qve":raw_value})
+                mark=fingerprint({"table":snapshot["table"],"field":snapshot["field"],"status":status,"source_record_id":snapshot["id"],"day":snapshot["ngay"],"qve":value,"raw_qve":raw_value})
                 latest=forecast.evaluations.order_by("-revision").first()
                 if latest is None or latest.fingerprint!=mark:
                     error=forecast.predicted_qve-value if value is not None else None

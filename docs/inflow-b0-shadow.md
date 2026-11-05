@@ -4,11 +4,15 @@ Trạng thái 26/10/2026: đã triển khai và thử trên local; **lịch mặ
 
 ## Quy tắc dự báo
 
-B0 = Qvề hợp lệ gần nhất từ `ThongSoThuyVanThucTe.qve`, `nha_may=songhinh`, thuộc ngày đã kết thúc. Nhãn là trung bình ngày 00:00–24:00 giờ Việt Nam, m³/s; nguồn chuẩn do người dùng xác nhận. Bảng hiện không có giờ duyệt riêng, nên chỉ ghi lại created_at/updated_at và thời điểm capture, không tự tuyên bố đã biết giờ duyệt.
+B0 = Qvề hợp lệ gần nhất từ `ThongsoSanxuat.cot_i`, `nha_may=songhinh`, thuộc ngày đã kết thúc. Từ 05/11/2026 cả publish và reconcile dùng nguồn sản xuất này, không fallback sang Thủy văn thực tế. Ngày được lấy từ `thoi_gian` theo Asia/Ho_Chi_Minh, kể cả khi lưu UTC. Nhãn là trung bình ngày 00:00–24:00 giờ Việt Nam, m³/s. Bảng không có updated_at hay giờ duyệt: snapshot ghi created_at, thời điểm capture và updated_at=null, không giả định biết lịch sử sửa đổi.
+
+Ngày có nhiều bản ghi sản xuất không được chọn tùy ý: publish bỏ qua ngày mơ hồ, reconcile ghi invalid_actual. Dự báo đã phát hành giữ nguyên, kể cả dự báo dùng nguồn thủy văn cũ. Reconcile tạo revision mới với tên bảng/trường nguồn trong fingerprint; các revision cũ vẫn còn.
+
+Đã bỏ lịch Celery Beat tự đồng bộ Thủy văn thực tế 08:00. Đồng bộ thủ công vẫn giữ; các lịch realtime, mưa và B0 không đổi. Sau triển khai cần recreate cả app, worker và celery-beat để dùng cùng mã mới. Không cần migration. Chạy publish --dry-run trước, sau đó publish và reconcile; không xóa lịch sử để chạy lại dự báo cùng ngày. Thay đổi này không chuyển nguồn của bộ dữ liệu nghiên cứu/huấn luyện offline.
 
 Phát hành thực tế vào ngày D, đích là ngày D+1. Lệnh chỉ dùng đồng hồ server hiện tại; không có tùy chọn backdate issue_time hoặc tạo dự báo cho ngày đích quá khứ. `scheduled_for` là mốc 07:30 D; `issued_at` là giờ thực sự phát hành. Lần chạy muộn hơn 07:45 có cờ phát hành muộn, không được đổi ngược về 07:30.
 
-Nguồn phải có created_at và updated_at không muộn hơn thời điểm đọc, qve hữu hạn và không âm; 0 hợp lệ giữ là 0. Độ tuổi tối đa mặc định hai ngày lịch (thường D-1, cho phép D-2 kèm cờ). Không lấy số thực tế của D/D+1. Thiếu/không hợp lệ/quá cũ thì ghi run unavailable, không tạo dự báo 0. Có thể chạy lại sau khi báo cáo đến; chỉ lần có dữ liệu hợp lệ đầu tiên phát hành được một forecast trong ngày.
+Nguồn phải có created_at không muộn hơn thời điểm đọc, cot_i hữu hạn và không âm; 0 hợp lệ giữ là 0. Độ tuổi tối đa mặc định hai ngày lịch (thường D-1, cho phép D-2 kèm cờ). Không lấy số thực tế của D/D+1. Thiếu/không hợp lệ/quá cũ thì ghi run unavailable, không tạo dự báo 0. Có thể chạy lại sau khi báo cáo đến; chỉ lần có dữ liệu hợp lệ đầu tiên phát hành được một forecast trong ngày.
 
 ## Lưu trữ
 
