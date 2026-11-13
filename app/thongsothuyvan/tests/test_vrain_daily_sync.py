@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytz
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from thongsothuyvan.models import TramDoMuaVrain
@@ -14,6 +14,8 @@ from thongsothuyvan.vrain_services import (
     get_vrain_since_19,
     get_vrain_since_19_window,
     sync_vrain_daily_rainfall,
+    STATIONS_MAPPING,
+    VrainNoDataError,
 )
 from thongsothuyvan.vrain_views import VrainSince19APIView
 
@@ -26,15 +28,29 @@ def vrain_response(depth):
     return {"Data": [{"station_id": "036604", "value": [{"depth": depth}]}]}
 
 
+def complete_response(depth, final_time):
+    def fetch(start, end):
+        left = datetime.strptime(start, "%Y-%m-%d %H:%M:%S")
+        right = datetime.strptime(end, "%Y-%m-%d %H:%M:%S")
+        values = []
+        while left < right:
+            left += timedelta(minutes=10)
+            stamp = left.strftime("%Y-%m-%d %H:%M:%S")
+            values.append({"time_point": stamp, "depth": depth if stamp == final_time else 0})
+        return {"Data": [{"station_id": code, "value": values} for code in STATIONS_MAPPING]}
+    return fetch
+
+
+@override_settings(VRAIN_INTERVAL_CONTRACT_VERIFIED=True)
 class VrainDailySyncTests(TestCase):
     @patch("thongsothuyvan.vrain_services._fetch_station_stats")
     @patch("thongsothuyvan.vrain_services._vn_now", return_value=NOW)
-    def test_today_is_provisional_and_ends_at_current_second(self, _now, fetch):
-        fetch.return_value = vrain_response(2.5)
+    def test_today_is_provisional_and_ends_at_completed_slot(self, _now, fetch):
+        fetch.side_effect = complete_response(2.5, "2026-10-09 07:10:00")
 
         result = sync_vrain_daily_rainfall()
 
-        fetch.assert_called_once_with("2026-10-09 00:00:00", "2026-10-09 07:12:34")
+        fetch.assert_called_once_with("2026-10-09 00:00:00", "2026-10-09 07:10:00")
         record = TramDoMuaVrain.objects.get()
         self.assertEqual(record.Thoi_gian, VN_TZ.localize(datetime(2026, 10, 9)))
         self.assertEqual(record.Dap_Tran, 2.5)
@@ -45,16 +61,16 @@ class VrainDailySyncTests(TestCase):
     @patch("thongsothuyvan.vrain_services._fetch_station_stats")
     @patch("thongsothuyvan.vrain_services._vn_now", return_value=NOW)
     def test_yesterday_is_finalized_and_resync_updates_same_record(self, _now, fetch):
-        fetch.return_value = vrain_response(3)
+        fetch.side_effect = complete_response(3, "2026-10-09 00:00:00")
         result = sync_vrain_daily_rainfall(date(2026, 10, 8))
         first_id = TramDoMuaVrain.objects.get().pk
 
-        fetch.return_value = vrain_response(4)
+        fetch.side_effect = complete_response(4, "2026-10-09 00:00:00")
         again = sync_vrain_daily_rainfall("2026-10-08")
 
         self.assertEqual(
             fetch.call_args.args,
-            ("2026-10-08 00:00:00", "2026-10-08 23:59:59"),
+            ("2026-10-08 12:00:00", "2026-10-09 00:00:00"),
         )
         self.assertEqual(TramDoMuaVrain.objects.count(), 1)
         record = TramDoMuaVrain.objects.get()
@@ -72,7 +88,7 @@ class VrainDailySyncTests(TestCase):
             Dap_Tran=1,
             sync_status=TramDoMuaVrain.SyncStatus.PROVISIONAL,
         )
-        fetch.return_value = vrain_response(5)
+        fetch.side_effect = complete_response(5, "2026-10-09 00:00:00")
 
         sync_vrain_daily_rainfall(date(2026, 10, 8))
 
@@ -105,6 +121,25 @@ class VrainDailySyncTests(TestCase):
             sync_vrain_daily_rainfall(date(2026, 10, 10))
         fetch.assert_not_called()
         self.assertFalse(TramDoMuaVrain.objects.exists())
+
+    @patch("thongsothuyvan.vrain_services._fetch_station_stats")
+    @patch("thongsothuyvan.vrain_services._vn_now", return_value=NOW)
+    def test_missing_midnight_preserves_existing_total(self, _now, fetch):
+        record = TramDoMuaVrain.objects.create(
+            Thoi_gian=VN_TZ.localize(datetime(2026, 10, 8)), Dap_Tran=7,
+            sync_status=TramDoMuaVrain.SyncStatus.UNKNOWN)
+        make = complete_response(3, "2026-10-09 00:00:00")
+        def incomplete(start, end):
+            payload = make(start, end)
+            if end == "2026-10-09 00:00:00":
+                payload["Data"][-1]["value"] = payload["Data"][-1]["value"][:-1]
+            return payload
+        fetch.side_effect = incomplete
+        with self.assertRaises(VrainNoDataError):
+            sync_vrain_daily_rainfall("2026-10-08")
+        record.refresh_from_db()
+        self.assertEqual(record.Dap_Tran, 7)
+        self.assertEqual(record.sync_status, TramDoMuaVrain.SyncStatus.UNKNOWN)
 
     @patch("thongsothuyvan.tasks.close_old_connections")
     @patch("thongsothuyvan.tasks.timezone.localdate", return_value=date(2026, 10, 9))
