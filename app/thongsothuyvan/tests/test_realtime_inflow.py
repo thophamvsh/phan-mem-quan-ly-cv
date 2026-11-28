@@ -69,6 +69,8 @@ class InflowSnapshotTests(TestCase):
             previous = model(time_stamp=now, qcm=20, qtran=0, **levels)
             current = model(time_stamp=now + timedelta(minutes=30), qcm=20, qtran=0,
                             raw_data={"Qve": 999}, **levels)
+            if model is SongHinhRealtimeSnapshot:
+                previous.qtranbt = current.qtranbt = 0
             count = len(levels)
             with (
                 patch.object(model, "objects") as objects,

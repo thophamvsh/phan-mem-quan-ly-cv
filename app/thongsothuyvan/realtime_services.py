@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from .realtime_inflow import calculate_inflow, finite
+from .realtime_inflow import calculate_inflow, finite, nonnegative_flow
 
 from .models import (
     RealtimeUpdateState,
@@ -160,6 +160,8 @@ def fetch_realtime_payload(prefix):
 
 
 def enrich_songhinh_payload(payload_data):
+    payload_data["Qxatran"] = nonnegative_flow(payload_data.get("Qtranbt"))
+    payload_data["qxatran_source"] = "Qtranbt"
     capacity = get_capacity_by_level(SonghinhMnh, payload_data.get("MNTL"))
     payload_data["dung_tich_ho"] = (
         round(capacity, 3) if capacity is not None else None
@@ -229,8 +231,10 @@ def save_snapshot_with_inflow(snapshot):
         previous.time_stamp if previous else None, snapshot.time_stamp,
         volumes_start, volumes_end,
         previous.qcm if previous else None, snapshot.qcm,
-        previous.qtran if previous else None, snapshot.qtran,
+        (previous.qtran if is_vs else previous.qxatran) if previous else None,
+        snapshot.qtran if is_vs else snapshot.qxatran,
     )
+    snapshot.qve_calculation["spill_source"] = "Qtran" if is_vs else "Qtranbt"
     snapshot.qve_calculation["scope"] = "vinhson_A_B_C" if is_vs else "songhinh"
     snapshot.qve_calculation["assumptions"] = (
         "Qcm and Qtran at A only; excludes external outflows at B/C, evaporation and seepage."
@@ -246,6 +250,8 @@ def save_songhinh_realtime_snapshot():
     snapshot = save_snapshot_with_inflow(SongHinhRealtimeSnapshot(
         time_stamp=parse_realtime_timestamp(payload_data["time_stamp"]),
         mntl=payload_data["MNTL"],
+        mntlcnn=finite(payload_data.get("MNTLCNN")),
+        qtranbt=nonnegative_flow(payload_data.get("Qtranbt")),
         mnhl=payload_data["MNHL"],
         ph1=payload_data["PH1"],
         ph2=payload_data["PH2"],

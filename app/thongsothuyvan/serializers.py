@@ -252,6 +252,8 @@ class ThongSoThuyVanThucTeSerializer(serializers.ModelSerializer):
 
 
 class SongHinhRealtimeSnapshotSerializer(serializers.ModelSerializer):
+    qxatran = serializers.FloatField(read_only=True, allow_null=True)
+
     class Meta:
         model = SongHinhRealtimeSnapshot
         fields = "__all__"

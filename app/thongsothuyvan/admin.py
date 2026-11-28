@@ -711,10 +711,13 @@ class SongHinhRealtimeSnapshotAdmin(admin.ModelAdmin):
     list_display = (
         "time_stamp",
         "mntl",
+        "mntlcnn",
         "mnhl",
         "pnm",
         "qcm",
         "qtran",
+        "qtranbt",
+        "qxatran",
         "dung_tich_ho",
         "dung_tich_phong_lu",
         "qve_tinh_toan",

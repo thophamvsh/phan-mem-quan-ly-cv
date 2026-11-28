@@ -63,6 +63,8 @@ class RealtimeUpdateState(models.Model):
 
 
 class SongHinhRealtimeSnapshot(models.Model):
+    mntlcnn = models.FloatField(null=True, blank=True)
+    qtranbt = models.FloatField(null=True, blank=True)
     qve_tinh_toan = models.FloatField(null=True, blank=True)
     qve_calculation = models.JSONField(default=dict, blank=True)
     time_stamp = models.DateTimeField()
@@ -83,6 +85,15 @@ class SongHinhRealtimeSnapshot(models.Model):
     dung_tich_phong_lu = models.FloatField(null=True, blank=True)
     raw_data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def qxatran(self):
+        from .realtime_inflow import nonnegative_flow
+        # Older snapshots may already contain the new upstream field in raw_data.
+        value = self.qtranbt
+        if value is None:
+            value = (self.raw_data or {}).get("Qtranbt")
+        return nonnegative_flow(value)
 
     class Meta:
         ordering = ["-time_stamp"]

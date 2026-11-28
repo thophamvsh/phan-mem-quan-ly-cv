@@ -12,6 +12,13 @@ def finite(value):
         return None
 
 
+def nonnegative_flow(value):
+    if isinstance(value, bool):
+        return None
+    number = finite(value)
+    return number if number is not None and number >= 0 else None
+
+
 def calculate_inflow(start, end, volumes_start, volumes_end,
                      qcm_start, qcm_end, spill_start, spill_end):
     meta = {
