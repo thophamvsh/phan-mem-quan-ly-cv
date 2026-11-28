@@ -11,6 +11,35 @@ def source_fixture():
 
 
 class InflowForecastingTests(unittest.TestCase):
+    def test_rain_period_and_issue_cutoff(self):
+        from thongsothuyvan.inflow_forecasting import rain_day_window
+        start, end = rain_day_window("2024-01-19", "hydrological_19_19_end_day")
+        self.assertEqual(start, datetime(2024,1,18,19,tzinfo=VN))
+        self.assertEqual(end, datetime(2024,1,19,19,tzinfo=VN))
+        source = source_fixture()
+        issue = datetime(2024,1,20,7,30,tzinfo=VN)
+        result = features_at(source, issue)
+        self.assertEqual(result["features"]["rain_Dap_Tran_last"], 18)
+        source["rain"][19]["Dap_Tran"] = 999999
+        self.assertEqual(result, features_at(source, issue))
+        self.assertLess(end, issue)
+
+    def test_imported_unknown_zero_is_valid_and_null_is_missing(self):
+        source = source_fixture()
+        for row in source["rain"]:
+            row["Dap_Tran"] = 0
+        issue = datetime(2024,1,20,7,30,tzinfo=VN)
+        result = features_at(source, issue)["features"]
+        self.assertEqual(result["rain_Dap_Tran_sum3"], 0)
+        self.assertEqual(result["rain_Dap_Tran_coverage3"], 1)
+        self.assertEqual(result["rain_Dap_Tran_last_missing"], 0)
+        self.assertEqual(result["rain_unverified_days7"], 7)
+        source["rain"][18]["Dap_Tran"] = None
+        result = features_at(source, issue)["features"]
+        self.assertIsNone(result["rain_Dap_Tran_last"])
+        self.assertIsNone(result["rain_Dap_Tran_sum3"])
+        self.assertAlmostEqual(result["rain_Dap_Tran_coverage3"], 2/3)
+
     def test_production_schema_and_source_provenance(self):
         source = source_fixture()
         source["schema_version"] = "sh-production-source-v2"

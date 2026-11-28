@@ -342,7 +342,12 @@ def main():
     # Technical validity is separate from operational acceptance.
     report = {
         "evaluation_kind": "retrospective_hindcast_with_assumed_availability",
-        "selection_uses": "train 2023-2024; validation 2025 only; purge labels unavailable before next fold issue",
+        "selection_uses": "train all available target dates before 2025; validation 2025 only; purge labels unavailable before next fold issue",
+        "split_ranges": {
+            name: [items[0]["target_day"], items[-1]["target_day"]]
+            for name, items in [("train", train), ("validation", validation),
+                                ("final_fit_development", development), ("test", test)]
+        },
         "selected": selected,
         "validation_search": search,
         "validation_baselines": validation_baselines,

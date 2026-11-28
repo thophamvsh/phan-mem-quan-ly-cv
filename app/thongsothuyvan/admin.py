@@ -751,6 +751,11 @@ class VinhSonRealtimeSnapshotAdmin(admin.ModelAdmin):
 
 
 class TramDoMuaVrainResource(SafeWidgetResource):
+    """Excel date labels are retained; its source window must be verified.
+
+    Zero is observed no rain; blank cells stay NULL. Do not shift the date or
+    promote imported records to finalized: sync_status is not provenance.
+    """
     required_import_fields = ("Thoi_gian",)
     datetime_fields = ("Thoi_gian",)
     float_fields = (

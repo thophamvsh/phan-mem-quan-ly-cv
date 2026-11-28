@@ -14,6 +14,12 @@ VN=ZoneInfo("Asia/Ho_Chi_Minh")
 RAIN_FIELDS=("Dap_Tran","Thon_10_Xa_Ea_M_Doal","Xa_Ea_M_doan","Xa_Ea_Trang","Cu_Kroa","UBND_xa_Song_Hinh")
 FEATURE_VERSION="sh-daily-causal-v1"
 
+from .rain_periods import RAIN_PERIOD_METADATA, rain_window
+
+
+def rain_day_window(day, convention):
+    return rain_window(source_day(day), convention)
+
 
 def number(value):
     if value is None or isinstance(value,bool):
@@ -135,6 +141,8 @@ def build_dataset(snapshot,availability_lag_days=1):
                      "target_assumed_known_at":datetime.combine(target+timedelta(days=availability_lag_days),time(7),VN).isoformat(),
                      "target_qve":y,"target_source_id":hydro[target]["id"],**result})
     return rows,{"duplicate_days_excluded":duplicates,"excluded_rows":excluded,
+                 "rain_period_metadata": RAIN_PERIOD_METADATA,
+                 "rain_zero_means": "observed_no_rain; blank/null remains missing",
                  "availability_assumption":f"Observation day + {availability_lag_days} day(s), published at 07:00 Vietnam. Historical approval receipt times not reconstructed.",
                  "evaluation_kind":"retrospective_hindcast","feature_version":FEATURE_VERSION}
 
